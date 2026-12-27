@@ -1,0 +1,41 @@
+# Builds the APK on GitHub's computers. Open the Actions tab, pick the newest run and download "MonkeGroveVR-apk".
+
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # you can upload the project as one zip file instead of hundreds of separate files
+      - name: Unpack the project if it was uploaded as a zip
+        run: |
+          if [ ! -f gradlew ]; then
+            z=$(ls *.zip | head -1); echo "using $z"; unzip -q "$z" -d unpacked
+            root=$(dirname "$(find unpacked -name settings.gradle | head -1)"); cp -r "$root"/. .
+          fi
+          chmod +x gradlew
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the Android tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+
+      - name: Build
+        run: ./gradlew assembleRelease --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MonkeGroveVR-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
